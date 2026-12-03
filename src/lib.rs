@@ -61,6 +61,10 @@ impl Source for MetadataSource {
         };
         Ok(Box::new(known))
     }
+
+    fn holds_whole(&self) -> Option<&'static str> {
+        None
+    }
 }
 
 /// One thing a Message knows about itself, decided when compiled.
@@ -81,12 +85,7 @@ impl Reading for Known {
             Self::Generation => message.generation().to_string(),
             Self::CreatedBy => created_by(message.created_by()).to_string(),
             Self::Sections => message.sections().len().to_string(),
-            Self::Size => message
-                .sections()
-                .iter()
-                .map(|section| section.stream.len())
-                .sum::<usize>()
-                .to_string(),
+            Self::Size => message.length().to_string(),
             Self::Priority => priority(message.treatment().priority).to_string(),
             Self::Durability => durability(message.treatment().durability).to_string(),
             Self::Id => message.message_id().to_string(),
