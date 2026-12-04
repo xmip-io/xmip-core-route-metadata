@@ -3,7 +3,7 @@ name = "xmip-core-route-metadata"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-repository = "https://github.com/IlleNilsson/xmip-core-route-metadata"
+repository = "https://github.com/xmip-io/xmip-core-route-metadata"
 description = "Metadata route technology: `metadata:generation`, `created-by`, `sections`, `size`, `priority`, `durability` and `id` read what the Message knows about itself. A xmip-core-route technology."
 publish.workspace = true
 
