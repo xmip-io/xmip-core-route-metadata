@@ -18,7 +18,7 @@
 
 use message::{Message, MessageCreationSource, MessageDurability, MessagePriority};
 use path::Content;
-use route::{Reading, Source};
+use route::{Reading, ReadingError, Source};
 
 /// The manifest leaf and the prefix a property carries.
 pub const TECHNOLOGY: &str = "metadata";
@@ -36,6 +36,7 @@ pub const NAMES: [&str; 7] = [
 ];
 
 /// Reads what the Message knows about itself.
+#[derive(Debug)]
 pub struct MetadataSource;
 
 impl Source for MetadataSource {
@@ -43,7 +44,7 @@ impl Source for MetadataSource {
         TECHNOLOGY
     }
 
-    fn compile(&self, name: &str) -> Result<Box<dyn Reading>, String> {
+    fn compile(&self, name: &str) -> Result<Box<dyn Reading>, ReadingError> {
         let known = match name {
             "generation" => Known::Generation,
             "created-by" => Known::CreatedBy,
@@ -53,10 +54,10 @@ impl Source for MetadataSource {
             "durability" => Known::Durability,
             "id" => Known::Id,
             _ => {
-                return Err(format!(
+                return Err(ReadingError::new(format!(
                     "not a thing a Message knows about itself; the names are {}",
                     NAMES.join(", ")
-                ));
+                )));
             }
         };
         Ok(Box::new(known))
@@ -80,7 +81,11 @@ enum Known {
 }
 
 impl Reading for Known {
-    fn read(&self, message: &Message, _: Option<&Content<'_>>) -> Result<Option<String>, String> {
+    fn read(
+        &self,
+        message: &Message,
+        _: Option<&Content<'_>>,
+    ) -> Result<Option<String>, ReadingError> {
         Ok(Some(match self {
             Self::Generation => message.generation().to_string(),
             Self::CreatedBy => created_by(message.created_by()).to_string(),
@@ -156,9 +161,9 @@ mod tests {
     fn read(message: &Message, name: &str) -> String {
         let property = format!("metadata:{name}");
         promote(message, &[property.as_str()])
-            .expect("readable")
+            .expect("the metadata should be readable")
             .get(&property)
-            .expect("always a value")
+            .expect("the property should always have a value")
             .to_string()
     }
 
@@ -204,7 +209,8 @@ mod tests {
 
     #[test]
     fn a_name_outside_the_set_is_refused_naming_the_set() {
-        let refused = promote(&received(), &["metadata:color"]).expect_err("refused");
+        let refused = promote(&received(), &["metadata:color"])
+            .expect_err("an unknown property should be refused");
         assert_eq!(refused.technology, "metadata");
         assert_eq!(refused.property, "color");
         assert!(refused.reason.contains("generation, created-by, sections"));
@@ -214,14 +220,14 @@ mod tests {
     fn the_technology_is_metadata_and_promote_reads_the_prefixed_property() {
         assert_eq!(MetadataSource.technology(), "metadata");
 
-        let promoted =
-            promote(&received(), &["metadata:size", "metadata:created-by"]).expect("readable");
+        let promoted = promote(&received(), &["metadata:size", "metadata:created-by"])
+            .expect("the metadata should be readable");
 
         assert!(
             expression::Expression::parse(
                 "metadata:size < 1024 and metadata:created-by = 'receive'"
             )
-            .expect("compiles")
+            .expect("the filter should compile")
             .evaluate(&promoted)
             .holds()
         );
